@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .bitable import FeishuBitableSender
+from .bitable import FeishuBitableSender, parse_digest
 from .collectors import collect_with_status
 from .config import load_config
 from .diagnostics import (
@@ -29,7 +29,7 @@ from .diagnostics import (
     render_status_footer,
     strip_status_footer,
 )
-from .digest import EMPTY_DIGEST, DigestGenerator, count_digest_chars, validate_digest
+from .digest import DigestGenerator, count_digest_chars, validate_digest
 from .feishu import FeishuSender
 from .llm import OpenAICompatibleLLM
 from .logging_setup import get_logger
@@ -302,11 +302,14 @@ def run_morning(config_path: str, coverage_date: date | None = None) -> Path:
         error_kind="invalid_format" if problems else "",
     )
 
-    if pure == EMPTY_DIGEST.strip():
+    # 判断标准是「能不能解析出可投递条目」，而不是跟空模板逐字比对：
+    # 线上已经出现过「无 / 无 / 无」被当成正常日报送进接口、抛 ValueError 的情况。
+    entries = parse_digest(pure)
+    if not entries:
         recorder.add(
             "deliver",
             status=STAGE_EMPTY,
-            detail="日报为空模板，跳过投递",
+            detail=f"日报没有可投递条目（{len(pure)} 字），跳过投递",
             error_kind="empty_digest",
         )
         _finalize_and_save(
