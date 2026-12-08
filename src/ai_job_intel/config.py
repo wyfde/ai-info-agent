@@ -12,12 +12,17 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "inbox_dir": "data/inbox",
     "raw_dir": "data/raw",
     "output_dir": "outputs",
+    "runs_dir": "runs",
+    "logging": {"verbose": True, "log_file": ""},
     "llm": {
         "api_style": "chat_completions",
         "base_url": "https://api.deepseek.com/v1",
         "model": "deepseek-chat",
         "api_key_env": "AI_JOB_INTEL_LLM_API_KEY",
         "timeout_seconds": 120,
+        # 单价留空 = 不估算费用，绝不编一个看起来合理的数字。
+        # 知道自家账单口径后填这里，usage 报表才会显示「约 ¥x」。
+        "prices": {"input_per_1m": 0.0, "input_cached_per_1m": 0.0, "output_per_1m": 0.0},
     },
     "wechat": {"rss_feeds": []},
     "feishu": {
@@ -53,7 +58,7 @@ def load_config(path: str | Path) -> dict[str, Any]:
         if project_root_value
         else config_path.parent.parent
     )
-    for key in ("inbox_dir", "raw_dir", "output_dir"):
+    for key in ("inbox_dir", "raw_dir", "output_dir", "runs_dir"):
         path_value = Path(str(config[key])).expanduser()
         if not path_value.is_absolute():
             path_value = project_root / path_value

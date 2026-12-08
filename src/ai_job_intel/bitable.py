@@ -8,6 +8,7 @@ from datetime import date, datetime, time, timezone
 from typing import Any
 
 from .digest import REQUIRED_HEADERS
+from .diagnostics import strip_status_footer
 from .feishu import _request_json, _tenant_token
 
 
@@ -47,6 +48,8 @@ def _section(text: str, start: str, end: str | None = None) -> str:
 
 
 def parse_digest(text: str) -> list[DigestEntry]:
+    # 日报末尾的运行状态脚注不参与写表，否则会被当成「可忽略」内容写进去
+    text = strip_status_footer(text)
     entries: list[DigestEntry] = []
     must_read = _section(text, REQUIRED_HEADERS[0], REQUIRED_HEADERS[1])
     worth_watching = _section(text, REQUIRED_HEADERS[1], REQUIRED_HEADERS[2])

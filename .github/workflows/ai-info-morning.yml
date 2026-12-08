@@ -11,7 +11,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ai-info-morning
@@ -47,4 +47,22 @@ jobs:
             python -m ai_job_intel --config config/config.cloud.json send --date "${{ inputs.coverage_date }}"
           else
             python -m ai_job_intel --config config/config.cloud.json run-morning
+          fi
+
+      - name: Print run report
+        if: always()
+        run: python -m ai_job_intel --config config/config.cloud.json status
+
+      - name: Save delivery manifest
+        if: always()
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -d runs ]; then git add runs/*.json; fi
+          if git diff --cached --quiet; then
+            echo "No manifest changes"
+          else
+            git commit -m "Update delivery manifest $(date -u +%Y-%m-%d)"
+            git push
           fi

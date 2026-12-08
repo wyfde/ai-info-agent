@@ -10,11 +10,18 @@ from .bitable import FeishuBitableSender
 from .config import load_config
 from .feishu import list_chats
 from .llm import OpenAICompatibleLLM
+from .logging_setup import configure as configure_logging
 from .pipeline import (
     collect_and_save,
     generate_from_saved,
+    latest_manifest,
     run_evening,
     run_morning,
+)
+from .usage import (
+    default_log_path,
+    load_usage_entries,
+    summarize_entries,
 )
 
 
@@ -37,6 +44,8 @@ def _date(value: str) -> date:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ai-job-intel")
     parser.add_argument("--config", default=DEFAULT_CONFIG)
+    parser.add_argument("--quiet", action="store_true", help="只打印结果，不打印过程日志。")
+    parser.add_argument("--log-file", default="", help="额外把过程日志写到文件（排查线上问题用）。")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     subparsers.add_parser("collect", help="Collect source items and save the raw JSON.")
@@ -52,6 +61,8 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("list-feishu-chats", help="List Feishu groups containing the bot.")
     subparsers.add_parser("check-llm", help="Test the configured LLM API connection.")
     subparsers.add_parser("check-bitable", help="List fields in the configured Bitable.")
+    subparsers.add_parser("status", help="Print the latest run manifest (runs/latest.json).")
+    subparsers.add_parser("usage", help="Summarize token usage from usage.log by day.")
     return parser
 
 
@@ -59,6 +70,8 @@ def main(argv: list[str] | None = None) -> int:
     _configure_stdio()
     args = build_parser().parse_args(argv)
     config_path = str(Path(args.config).expanduser().resolve())
+
+    configure_logging(verbose=not args.quiet, log_file=args.log_file or None)
 
     if args.command == "collect":
         items, path = collect_and_save(config_path)
@@ -114,5 +127,28 @@ def main(argv: list[str] | None = None) -> int:
                 indent=2,
             )
         )
+        return 0
+    if args.command == "status":
+        manifest = latest_manifest(config_path)
+        if manifest is None:
+            print("还没有运行记录（runs/latest.json 不存在）。先跑一次 run-evening。")
+            return 0
+        print("\n".join(manifest.summary_lines()))
+        return 0
+    if args.command == "usage":
+        config = load_config(config_path)
+        entries = load_usage_entries(default_log_path(config))
+        report = summarize_entries(entries, (config.get("llm") or {}).get("prices"))
+        if not report["days"]:
+            print("暂无用量记录。")
+            return 0
+        for day in report["days"]:
+            cost = day["cost"]
+            cost_text = "单价未配置" if cost is None else f"≈¥{cost:.4f}"
+            print(
+                f"{day['date']}  调用 {day['calls']:>3} 次  "
+                f"输入 {day['prompt']:>8,}  输出 {day['completion']:>7,}  "
+                f"合计 {day['total']:>8,} tokens  {cost_text}"
+            )
         return 0
     raise AssertionError(args.command)

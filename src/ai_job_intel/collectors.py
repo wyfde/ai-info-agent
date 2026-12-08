@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import json
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -12,6 +13,15 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Iterable
 
+from .diagnostics import (
+    STAGE_DEGRADED,
+    STAGE_EMPTY,
+    STAGE_ERROR,
+    STAGE_OK,
+    STAGE_SKIPPED,
+    StageStatus,
+    classify_error,
+)
 from .config import get_secret
 from .models import SourceItem
 
@@ -116,9 +126,14 @@ def _json_items(value: Any, fallback_source: str) -> list[SourceItem]:
 class LocalInboxCollector:
     def __init__(self, inbox_dir: str):
         self.inbox_dir = Path(inbox_dir)
+        self.errors: list[dict[str, str]] = []
 
     def collect(self, since: datetime, now: datetime) -> list[SourceItem]:
+        self.errors = []
         if not self.inbox_dir.exists():
+            self.errors.append(
+                {"scope": str(self.inbox_dir), "kind": "not_found", "detail": "inbox 目录不存在"}
+            )
             return []
 
         items: list[SourceItem] = []
@@ -132,7 +147,10 @@ class LocalInboxCollector:
             if path.suffix.lower() == ".json":
                 try:
                     value = json.loads(path.read_text(encoding="utf-8"))
-                except (OSError, json.JSONDecodeError):
+                except (OSError, json.JSONDecodeError) as exc:
+                    self.errors.append(
+                        {"scope": f"inbox:{path.name}", "kind": classify_error(exc), "detail": str(exc)}
+                    )
                     continue
                 items.extend(_json_items(value, f"inbox:{path.name}"))
                 continue
@@ -160,8 +178,10 @@ class RssCollector:
     def __init__(self, feeds: Iterable[str], timeout: int = 60):
         self.feeds = [feed.strip() for feed in feeds if feed.strip()]
         self.timeout = timeout
+        self.errors: list[dict[str, str]] = []
 
     def collect(self, since: datetime, now: datetime) -> list[SourceItem]:
+        self.errors = []
         items: list[SourceItem] = []
         for feed_url in self.feeds:
             try:
@@ -171,7 +191,11 @@ class RssCollector:
                 )
                 with urllib.request.urlopen(request, timeout=self.timeout) as response:
                     root = ET.fromstring(response.read())
-            except (OSError, ET.ParseError):
+            except (OSError, ET.ParseError) as exc:
+                # 以前这里静默 continue，一个源挂了整份日报都看不出原因
+                self.errors.append(
+                    {"scope": feed_url, "kind": classify_error(exc), "detail": str(exc)}
+                )
                 continue
             items.extend(self._parse_feed(root, feed_url, since, now))
         return items
@@ -278,22 +302,49 @@ class FeishuGroupCollector:
     def __init__(self, config: dict[str, Any], timeout: int = 60):
         self.config = config
         self.timeout = timeout
+        self.errors: list[dict[str, str]] = []
 
     def collect(self, since: datetime, now: datetime) -> list[SourceItem]:
+        self.errors = []
         chats = self.config.get("group_chats") or []
         app_id = get_secret(self.config, "app_id_env", "app_id")
         app_secret = get_secret(self.config, "app_secret_env", "app_secret")
-        if not chats or not app_id or not app_secret:
+        if not chats:
+            self.errors.append(
+                {"scope": "feishu", "kind": "not_configured", "detail": "未配置任何群（feishu.group_chats 为空）"}
+            )
+            return []
+        if not app_id or not app_secret:
+            self.errors.append(
+                {"scope": "feishu", "kind": "auth_error", "detail": "缺少 app_id / app_secret"}
+            )
             return []
 
-        token = self._tenant_token(app_id, app_secret)
+        try:
+            token = self._tenant_token(app_id, app_secret)
+        except Exception as exc:
+            self.errors.append(
+                {"scope": "feishu:token", "kind": classify_error(exc), "detail": str(exc)}
+            )
+            return []
+
         items: list[SourceItem] = []
         for chat in chats:
             chat_id = str(chat.get("chat_id", "")).strip()
             chat_name = str(chat.get("name") or chat_id).strip()
             if not chat_id:
                 continue
-            items.extend(self._chat_messages(chat_id, chat_name, token, since, now))
+            # 单个群失败不能拖垮整次采集：记下来，其他群照常跑
+            try:
+                items.extend(self._chat_messages(chat_id, chat_name, token, since, now))
+            except Exception as exc:
+                self.errors.append(
+                    {
+                        "scope": f"feishu:{chat_name}",
+                        "kind": classify_error(exc),
+                        "detail": str(exc),
+                    }
+                )
         return items
 
     def _tenant_token(self, app_id: str, app_secret: str) -> str:
@@ -355,19 +406,104 @@ class FeishuGroupCollector:
         return items
 
 
-def collect_sources(config: dict[str, Any], now: datetime) -> list[SourceItem]:
+def collect_with_status(
+    config: dict[str, Any],
+    now: datetime,
+) -> tuple[list[SourceItem], list[StageStatus]]:
+    """采集并**给每个来源留一份状态**，而不是不管成功失败都返回一个列表。
+
+    返回 (去重后的条目, 阶段状态列表)。阶段状态会被写进 runs/*.json，
+    用来回答「今天为什么没东西」这个问题。
+    """
     window_hours = int(config.get("window_hours", 24))
     since = now - timedelta(hours=window_hours)
+    stages: list[StageStatus] = []
     items: list[SourceItem] = []
-    items.extend(LocalInboxCollector(config["inbox_dir"]).collect(since, now))
+
+    def run(name: str, factory) -> list[SourceItem]:
+        started = time.perf_counter()
+        try:
+            collector = factory()
+            got = collector.collect(since, now)
+        except Exception as exc:  # 采集器整体崩了
+            stages.append(
+                StageStatus(
+                    name=name,
+                    status=STAGE_ERROR,
+                    duration_ms=int((time.perf_counter() - started) * 1000),
+                    detail=str(exc),
+                    error_kind=classify_error(exc),
+                )
+            )
+            return []
+
+        elapsed = int((time.perf_counter() - started) * 1000)
+        errors = list(getattr(collector, "errors", []) or [])
+        # 「没配置」不是故障：不接飞书或 RSS 的用法是合法的，不该让每天都是降级
+        blocking = [item for item in errors if item.get("kind") != "not_configured"]
+        if errors:
+            kinds = ",".join(sorted({str(item.get("kind", "unknown")) for item in errors}))
+            detail = "；".join(
+                f"{item.get('scope', '')}: {item.get('detail', '')}" for item in errors
+            )
+            if not blocking:
+                status = STAGE_SKIPPED
+            else:
+                status = STAGE_DEGRADED if got else STAGE_ERROR
+            stages.append(
+                StageStatus(
+                    name=name,
+                    status=status,
+                    items=len(got),
+                    duration_ms=elapsed,
+                    detail=detail,
+                    error_kind=kinds,
+                )
+            )
+        elif got:
+            stages.append(
+                StageStatus(name=name, status=STAGE_OK, items=len(got), duration_ms=elapsed)
+            )
+        else:
+            stages.append(
+                StageStatus(
+                    name=name,
+                    status=STAGE_EMPTY,
+                    items=0,
+                    duration_ms=elapsed,
+                    detail=f"最近 {window_hours} 小时内没有新内容",
+                )
+            )
+        return got
+
+    items.extend(run("collect:local_inbox", lambda: LocalInboxCollector(config["inbox_dir"])))
     items.extend(
-        RssCollector(
-            config.get("wechat", {}).get("rss_feeds", []),
-            timeout=int(config.get("llm", {}).get("timeout_seconds", 60)),
-        ).collect(since, now)
+        run(
+            "collect:rss",
+            lambda: RssCollector(
+                config.get("wechat", {}).get("rss_feeds", []),
+                timeout=int(config.get("llm", {}).get("timeout_seconds", 60)),
+            ),
+        )
     )
-    items.extend(FeishuGroupCollector(config.get("feishu", {})).collect(since, now))
-    return deduplicate(items)
+    items.extend(run("collect:feishu_group", lambda: FeishuGroupCollector(config.get("feishu", {}))))
+
+    unique = deduplicate(items)
+    stages.append(
+        StageStatus(
+            name="dedupe",
+            status=STAGE_OK,
+            items=len(unique),
+            detail=f"去重前 {len(items)} 条",
+        )
+    )
+    return unique, stages
+
+
+def collect_sources(config: dict[str, Any], now: datetime) -> list[SourceItem]:
+    """兼容旧接口：只要条目，不看状态。"""
+    items, _stages = collect_with_status(config, now)
+    return items
 
 
 def deduplicate(items: Iterable[SourceItem]) -> list[SourceItem]:

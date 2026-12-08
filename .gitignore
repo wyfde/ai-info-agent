@@ -4,6 +4,12 @@ __pycache__/
 .cloud/
 config/config.json
 data/raw/*.json
+data/inbox/*.json
 outputs/*.md
+runs/*.json
+usage.log
+*.log
 !data/raw/.gitkeep
+!data/inbox/.gitkeep
 !outputs/.gitkeep
+!runs/.gitkeep

@@ -12,12 +12,22 @@ This project builds a daily AI industry digest for an entry-level AI product man
 - Keep the complete digest within 500 visible Chinese characters excluding URLs.
 - Never fabricate source facts or claim that Feishu delivery succeeded without a confirmed API response.
 
+## Run Status Rules
+
+- A run must never fail silently. Every source gets a stage status (`ok` / `empty` / `skipped` / `degraded` / `error`) with an error kind.
+- Each run writes `runs/run-<date>-<mode>.json` and refreshes `runs/latest.json`. Do not hand-edit these files.
+- When a run is not fully `ok`, the digest file carries a footer after the `<!-- ai-job-intel:run-status -->` marker. That footer is **not** digest content: strip it before parsing, counting characters, or writing Bitable rows.
+- An empty digest must not be delivered. Record `deliver / empty_digest` in the manifest instead of calling Feishu.
+- Token usage is appended to `usage.log` (JSONL). Report cost only from configured `llm.prices`; never invent a price.
+
 ## Runtime
 
-- Configuration: `config/config.json`
+- Configuration: `config/config.json` (local, gitignored) / `config/config.cloud.json` (cloud, no secrets)
 - Raw source drops: `data/inbox`
 - Collected source cache: `data/raw`
-- Generated digests: `outputs`
+- Generated digests: `outputs` (local) / `cloud_state` (cloud)
+- Run manifests: `runs`
+- Token usage log: `usage.log`
 - Evening command: `scripts/run_evening.ps1`
 - Morning command: `scripts/run_morning.ps1`
 
