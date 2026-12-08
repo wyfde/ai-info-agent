@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       coverage_date:
-        description: "要投递的日报日期，格式 YYYY-MM-DD；留空则投递前一晚报"
+        description: "要投递的日报日期，格�?YYYY-MM-DD；留空则投递前一晚报"
         required: false
         type: string
 
@@ -59,7 +59,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -d runs ]; then git add runs/*.json; fi
+          if [ -d runs ]; then git add -f runs/*.json; fi
           if git diff --cached --quiet; then
             echo "No manifest changes"
           else

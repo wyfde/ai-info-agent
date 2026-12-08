@@ -50,7 +50,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add cloud_state/*.md
           # runs/*.json 是每次运行的体检报告：出问题时不用翻 Actions 日志
-          if [ -d runs ]; then git add runs/*.json; fi
+          if [ -d runs ]; then git add -f runs/*.json; fi
           if git diff --cached --quiet; then
             echo "No digest changes"
           else
