@@ -1,66 +1,40 @@
 {
-  "date": "2026-12-11",
-  "mode": "evening",
-  "started_at": "2026-12-11T07:01:35+00:00",
-  "finished_at": "2026-12-11T07:01:43+00:00",
-  "outcome": "degraded",
-  "outcome_label": "降级",
+  "date": "2026-12-10",
+  "mode": "morning",
+  "started_at": "2026-12-11T12:44:09+00:00",
+  "finished_at": "2026-12-11T12:44:20+00:00",
+  "outcome": "ok",
+  "outcome_label": "正常",
   "stages": [
     {
-      "name": "collect:local_inbox",
-      "status": "error",
-      "items": 0,
-      "duration_ms": 0,
-      "detail": "/home/runner/work/ai-info-agent/ai-info-agent/.cloud/inbox: inbox 目录不存在",
-      "error_kind": "not_found"
-    },
-    {
-      "name": "collect:rss",
-      "status": "empty",
-      "items": 0,
-      "duration_ms": 0,
-      "detail": "最近 24 小时内没有新内容",
-      "error_kind": ""
-    },
-    {
-      "name": "collect:feishu_group",
+      "name": "read:digest",
       "status": "ok",
-      "items": 1,
-      "duration_ms": 1596,
+      "items": 0,
+      "duration_ms": 0,
       "detail": "",
       "error_kind": ""
     },
     {
-      "name": "dedupe",
+      "name": "deliver",
       "status": "ok",
-      "items": 1,
+      "items": 8,
       "duration_ms": 0,
-      "detail": "去重前 1 条",
-      "error_kind": ""
-    },
-    {
-      "name": "generate",
-      "status": "ok",
-      "items": 1,
-      "duration_ms": 0,
-      "detail": "",
+      "detail": "已写入飞书多维表格",
       "error_kind": ""
     }
   ],
   "totals": {
-    "collected": 1,
-    "deduplicated": 1,
-    "digest_chars": 142
+    "collected": 8,
+    "deduplicated": 0,
+    "digest_chars": 388
   },
-  "reasons": [
-    "collect:local_inbox（not_found）：/home/runner/work/ai-info-agent/ai-info-agent/.cloud/inbox: inbox 目录不存在"
-  ],
+  "reasons": [],
   "usage": {
-    "calls": 1,
-    "prompt_tokens": 737,
+    "calls": 0,
+    "prompt_tokens": 0,
     "cached_tokens": 0,
-    "completion_tokens": 128,
-    "total_tokens": 865,
+    "completion_tokens": 0,
+    "total_tokens": 0,
     "cost": null,
     "log_path": "/home/runner/work/ai-info-agent/ai-info-agent/usage.log"
   }
