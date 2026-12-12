@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-12",
+  "mode": "evening",
+  "started_at": "2026-12-12T06:59:11+00:00",
+  "finished_at": "2026-12-12T06:59:15+00:00",
+  "outcome": "degraded",
+  "outcome_label": "降级",
+  "stages": [
+    {
+      "name": "collect:local_inbox",
+      "status": "error",
+      "items": 0,
+      "duration_ms": 0,
+      "detail": "/home/runner/work/ai-info-agent/ai-info-agent/.cloud/inbox: inbox 目录不存在",
+      "error_kind": "not_found"
+    },
+    {
+      "name": "collect:rss",
+      "status": "empty",
+      "items": 0,
+      "duration_ms": 0,
+      "detail": "最近 24 小时内没有新内容",
+      "error_kind": ""
+    },
+    {
+      "name": "collect:feishu_group",
+      "status": "ok",
+      "items": 2,
+      "duration_ms": 1842,
+      "detail": "",
+      "error_kind": ""
+    },
+    {
+      "name": "dedupe",
+      "status": "ok",
+      "items": 2,
+      "duration_ms": 0,
+      "detail": "去重前 2 条",
+      "error_kind": ""
+    },
+    {
+      "name": "generate",
+      "status": "ok",
+      "items": 2,
+      "duration_ms": 0,
+      "detail": "",
+      "error_kind": ""
+    }
+  ],
+  "totals": {
+    "collected": 2,
+    "deduplicated": 2,
+    "digest_chars": 250
+  },
+  "reasons": [
+    "collect:local_inbox（not_found）：/home/runner/work/ai-info-agent/ai-info-agent/.cloud/inbox: inbox 目录不存在"
+  ],
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 2155,
+    "cached_tokens": 0,
+    "completion_tokens": 158,
+    "total_tokens": 2313,
+    "cost": null,
+    "log_path": "/home/runner/work/ai-info-agent/ai-info-agent/usage.log"
+  }
+}
