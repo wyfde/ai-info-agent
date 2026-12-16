@@ -1,8 +1,8 @@
 {
   "date": "2026-12-15",
   "mode": "morning",
-  "started_at": "2026-12-15T17:31:51+00:00",
-  "finished_at": "2026-12-15T17:32:01+00:00",
+  "started_at": "2026-12-16T10:31:49+00:00",
+  "finished_at": "2026-12-16T10:31:56+00:00",
   "outcome": "ok",
   "outcome_label": "正常",
   "stages": [
@@ -17,14 +17,14 @@
     {
       "name": "deliver",
       "status": "ok",
-      "items": 1,
+      "items": 0,
       "duration_ms": 0,
-      "detail": "已写入飞书多维表格",
+      "detail": "无新增记录（幂等跳过）",
       "error_kind": ""
     }
   ],
   "totals": {
-    "collected": 1,
+    "collected": 0,
     "deduplicated": 0,
     "digest_chars": 165
   },
