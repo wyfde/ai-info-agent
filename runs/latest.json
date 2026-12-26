@@ -1,40 +1,66 @@
 {
-  "date": "2026-12-25",
-  "mode": "morning",
-  "started_at": "2026-12-26T03:45:57+00:00",
-  "finished_at": "2026-12-26T03:46:08+00:00",
-  "outcome": "ok",
-  "outcome_label": "正常",
+  "date": "2026-12-27",
+  "mode": "evening",
+  "started_at": "2026-12-26T18:42:16+00:00",
+  "finished_at": "2026-12-26T18:42:19+00:00",
+  "outcome": "degraded",
+  "outcome_label": "降级",
   "stages": [
     {
-      "name": "read:digest",
-      "status": "ok",
+      "name": "collect:local_inbox",
+      "status": "error",
       "items": 0,
       "duration_ms": 0,
+      "detail": "/home/runner/work/ai-info-agent/ai-info-agent/.cloud/inbox: inbox 目录不存在",
+      "error_kind": "not_found"
+    },
+    {
+      "name": "collect:rss",
+      "status": "empty",
+      "items": 0,
+      "duration_ms": 0,
+      "detail": "最近 24 小时内没有新内容",
+      "error_kind": ""
+    },
+    {
+      "name": "collect:feishu_group",
+      "status": "ok",
+      "items": 3,
+      "duration_ms": 2246,
       "detail": "",
       "error_kind": ""
     },
     {
-      "name": "deliver",
+      "name": "dedupe",
       "status": "ok",
-      "items": 5,
+      "items": 3,
       "duration_ms": 0,
-      "detail": "已写入飞书多维表格",
+      "detail": "去重前 3 条",
+      "error_kind": ""
+    },
+    {
+      "name": "generate",
+      "status": "ok",
+      "items": 3,
+      "duration_ms": 0,
+      "detail": "",
       "error_kind": ""
     }
   ],
   "totals": {
-    "collected": 5,
-    "deduplicated": 0,
-    "digest_chars": 293
+    "collected": 3,
+    "deduplicated": 3,
+    "digest_chars": 54
   },
-  "reasons": [],
+  "reasons": [
+    "collect:local_inbox（not_found）：/home/runner/work/ai-info-agent/ai-info-agent/.cloud/inbox: inbox 目录不存在"
+  ],
   "usage": {
-    "calls": 0,
-    "prompt_tokens": 0,
+    "calls": 1,
+    "prompt_tokens": 1051,
     "cached_tokens": 0,
-    "completion_tokens": 0,
-    "total_tokens": 0,
+    "completion_tokens": 68,
+    "total_tokens": 1119,
     "cost": null,
     "log_path": "/home/runner/work/ai-info-agent/ai-info-agent/usage.log"
   }
